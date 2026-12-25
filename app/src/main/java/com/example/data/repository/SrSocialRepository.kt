@@ -134,6 +134,20 @@ class SrSocialRepository(private val dao: SrSocialDao) {
         )
     }
 
+    suspend fun syncAuthProfile(displayName: String, handle: String) {
+        if (dao.countProfiles() == 0) {
+            ensureSeeded()
+        }
+        val safeHandle = handle.trim().removePrefix("@").ifBlank { "sr.creator" }
+        val safeName = displayName.trim().ifBlank { "SR Creator" }
+        dao.updateProfileText(
+            displayName = safeName,
+            handle = safeHandle,
+            bio = "Visual stories, night streets & quiet architecture.\nShot on mobile · Curated in dark mode.",
+            website = "srsocial.app",
+        )
+    }
+
     suspend fun ensureSeeded() {
         val now = System.currentTimeMillis()
         if (dao.countProfiles() == 0) {

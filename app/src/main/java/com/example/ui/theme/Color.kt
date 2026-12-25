@@ -23,6 +23,7 @@ val SrViolet = Color(0xFFB35CFF)
 val SrAmber = Color(0xFFFFB547)
 val SrVerifiedBlue = Color(0xFF3EA6FF)
 val SrSuccess = Color(0xFF2ED573)
+val AuthErrorText = Color(0xFFFFB4C6)
 
 val StoryRingGradient = Brush.sweepGradient(
     colors = listOf(

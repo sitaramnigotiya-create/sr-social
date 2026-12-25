@@ -9,6 +9,9 @@ import com.example.data.model.CommentEntity
 import com.example.data.model.PostWithMeta
 import com.example.data.model.StoryEntity
 import com.example.data.model.UserProfileEntity
+import com.example.data.repository.AuthRepository
+import com.example.data.repository.AuthState
+import com.example.data.repository.AuthUser
 import com.example.data.repository.SrSocialRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -19,6 +22,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
@@ -35,9 +39,21 @@ enum class SrTab {
 @OptIn(ExperimentalCoroutinesApi::class)
 class SrSocialViewModel(application: Application) : AndroidViewModel(application) {
 
+    private val authRepository = AuthRepository(application.applicationContext)
     private val repository = SrSocialRepository(
         SrSocialDatabase.getInstance(application).srSocialDao()
     )
+
+    private var removeAuthListener: (() -> Unit)? = null
+
+    private val _authState = MutableStateFlow<AuthState>(AuthState.Checking)
+    val authState: StateFlow<AuthState> = _authState.asStateFlow()
+
+    private val _authLoading = MutableStateFlow(false)
+    val authLoading: StateFlow<Boolean> = _authLoading.asStateFlow()
+
+    private val _authError = MutableStateFlow<String?>(null)
+    val authError: StateFlow<String?> = _authError.asStateFlow()
 
     private val _currentTab = MutableStateFlow(SrTab.HOME)
     val currentTab: StateFlow<SrTab> = _currentTab.asStateFlow()
@@ -78,35 +94,31 @@ class SrSocialViewModel(application: Application) : AndroidViewModel(application
     val stories: StateFlow<List<StoryEntity>> = repository.stories
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val profile: StateFlow<UserProfileEntity> = repository.profile
-        .flatMapLatest { entity ->
-            flowOf(
-                entity ?: UserProfileEntity(
-                    id = 1,
-                    handle = "sr.creator",
-                    displayName = "SR Social Studio",
-                    bio = "Visual stories, night streets & quiet architecture.\nShot on mobile · Curated in dark mode.",
-                    website = "srsocial.app",
-                    avatarResKey = MediaAssets.KEY_BRAND_ICON,
-                    followersCount = 18420,
-                    followingCount = 312,
-                )
+    private val defaultProfile = UserProfileEntity(
+        id = 1,
+        handle = "sr.creator",
+        displayName = "SR Social Studio",
+        bio = "Visual stories, night streets & quiet architecture.\nShot on mobile · Curated in dark mode.",
+        website = "srsocial.app",
+        avatarResKey = MediaAssets.KEY_BRAND_ICON,
+        followersCount = 18420,
+        followingCount = 312,
+    )
+
+    val profile: StateFlow<UserProfileEntity> = combine(
+        repository.profile,
+        _authState,
+    ) { localProfile, auth ->
+        val base = localProfile ?: defaultProfile
+        if (auth is AuthState.SignedIn) {
+            base.copy(
+                displayName = auth.user.name,
+                handle = auth.user.username,
             )
+        } else {
+            base
         }
-        .stateIn(
-            viewModelScope,
-            SharingStarted.WhileSubscribed(5_000),
-            UserProfileEntity(
-                id = 1,
-                handle = "sr.creator",
-                displayName = "SR Social Studio",
-                bio = "Visual stories, night streets & quiet architecture.\nShot on mobile · Curated in dark mode.",
-                website = "srsocial.app",
-                avatarResKey = MediaAssets.KEY_BRAND_ICON,
-                followersCount = 18420,
-                followingCount = 312,
-            ),
-        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), defaultProfile)
 
     val activeComments: StateFlow<List<CommentEntity>> = _activeCommentPostId
         .flatMapLatest { postId ->
@@ -118,6 +130,105 @@ class SrSocialViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch(Dispatchers.IO) {
             repository.ensureSeeded()
         }
+        observeFirebaseSession()
+    }
+
+    private fun observeFirebaseSession() {
+        val current = authRepository.currentFirebaseUser()
+        if (current == null) {
+            _authState.value = AuthState.SignedOut
+        } else {
+            viewModelScope.launch(Dispatchers.IO) {
+                val user = authRepository.loadUserProfile(current)
+                applySignedInUser(user, resetToHome = false)
+            }
+        }
+
+        removeAuthListener = authRepository.addAuthStateListener { firebaseUser ->
+            if (firebaseUser == null) {
+                // Only flip to SignedOut if not currently mid-sign-up/sign-in transition
+                if (!_authLoading.value) {
+                    _authState.value = AuthState.SignedOut
+                }
+            }
+        }
+    }
+
+    private suspend fun applySignedInUser(user: AuthUser, resetToHome: Boolean) {
+        repository.syncAuthProfile(
+            displayName = user.name,
+            handle = user.username,
+        )
+        _authState.value = AuthState.SignedIn(user)
+        _authError.value = null
+        if (resetToHome) {
+            _currentTab.value = SrTab.HOME
+        }
+    }
+
+    fun clearAuthError() {
+        _authError.value = null
+    }
+
+    fun login(email: String, password: String) {
+        if (_authLoading.value) return
+        _authLoading.value = true
+        _authError.value = null
+
+        viewModelScope.launch(Dispatchers.IO) {
+            val result = authRepository.signInWithEmail(email, password)
+            result.fold(
+                onSuccess = { user ->
+                    applySignedInUser(user, resetToHome = true)
+                    _authLoading.value = false
+                },
+                onFailure = { error ->
+                    _authError.value = error.message ?: "Unable to log in. Please try again."
+                    _authLoading.value = false
+                },
+            )
+        }
+    }
+
+    fun signUp(fullName: String, username: String, email: String, password: String) {
+        if (_authLoading.value) return
+        _authLoading.value = true
+        _authError.value = null
+
+        viewModelScope.launch(Dispatchers.IO) {
+            val result = authRepository.signUpWithEmail(fullName, username, email, password)
+            result.fold(
+                onSuccess = { user ->
+                    applySignedInUser(user, resetToHome = true)
+                    _authLoading.value = false
+                },
+                onFailure = { error ->
+                    _authError.value = error.message ?: "Unable to create account. Please try again."
+                    _authLoading.value = false
+                },
+            )
+        }
+    }
+
+    fun logout() {
+        viewModelScope.launch(Dispatchers.IO) {
+            authRepository.signOut()
+            _activeCommentPostId.value = null
+            _activeStory.value = null
+            _activeSharePost.value = null
+            _activePreviewPost.value = null
+            _showEditProfile.value = false
+            _showNotifications.value = false
+            _currentTab.value = SrTab.HOME
+            _authError.value = null
+            _authState.value = AuthState.SignedOut
+        }
+    }
+
+    override fun onCleared() {
+        removeAuthListener?.invoke()
+        removeAuthListener = null
+        super.onCleared()
     }
 
     fun selectTab(tab: SrTab) {
@@ -222,6 +333,21 @@ class SrSocialViewModel(application: Application) : AndroidViewModel(application
     fun saveProfile(displayName: String, handle: String, bio: String, website: String) {
         viewModelScope.launch(Dispatchers.IO) {
             repository.updateProfile(displayName, handle, bio, website)
+            val currentAuth = _authState.value
+            if (currentAuth is AuthState.SignedIn) {
+                val safeName = displayName.trim().ifBlank { currentAuth.user.name }
+                val safeHandle = handle.trim().removePrefix("@").lowercase().ifBlank { currentAuth.user.username }
+                authRepository.updateCloudProfile(
+                    uid = currentAuth.user.uid,
+                    displayName = safeName,
+                    username = safeHandle,
+                    bio = bio,
+                    website = website,
+                )
+                _authState.value = AuthState.SignedIn(
+                    currentAuth.user.copy(name = safeName, username = safeHandle)
+                )
+            }
             _showEditProfile.value = false
             _snackbarEvents.emit("Profile updated")
         }

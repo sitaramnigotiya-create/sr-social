@@ -35,7 +35,9 @@ import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.GridOn
 import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.PlayCircleOutline
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,6 +48,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -81,14 +84,17 @@ import com.example.ui.theme.TextSecondary
 @Composable
 fun ProfileScreen(
     profile: UserProfileEntity,
+    userEmail: String,
     allPosts: List<PostWithMeta>,
     onEditProfile: () -> Unit,
     onShareProfile: () -> Unit,
     onCreatePost: () -> Unit,
     onPostClick: (PostWithMeta) -> Unit,
+    onLogout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = Posts, 1 = Reels, 2 = Saved
+    var showLogoutDialog by remember { mutableStateOf(false) }
 
     val ownPosts = remember(allPosts) { allPosts.filter { it.post.isOwnPost } }
     val ownReels = remember(ownPosts) { ownPosts.filter { it.post.isReel } }
@@ -153,6 +159,16 @@ fun ProfileScreen(
                         tint = TextPrimary,
                     )
                 }
+                IconButton(
+                    onClick = { showLogoutDialog = true },
+                    modifier = Modifier.testTag("profile_logout_icon_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.Logout,
+                        contentDescription = "Log out",
+                        tint = SrRose,
+                    )
+                }
             }
         }
 
@@ -210,6 +226,13 @@ fun ProfileScreen(
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = TextPrimary,
                         )
+                        if (userEmail.isNotBlank()) {
+                            Text(
+                                text = userEmail,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextMuted,
+                            )
+                        }
                         if (profile.bio.isNotBlank()) {
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
@@ -280,6 +303,33 @@ fun ProfileScreen(
                                 style = MaterialTheme.typography.titleSmall,
                             )
                         }
+                    }
+
+                    // Logout button
+                    Button(
+                        onClick = { showLogoutDialog = true },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = SrRose.copy(alpha = 0.14f),
+                            contentColor = SrRose,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                            .height(48.dp)
+                            .border(1.dp, SrRose.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                            .testTag("profile_logout_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.Logout,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Log out",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        )
                     }
 
                     // Story Highlights
@@ -427,6 +477,50 @@ fun ProfileScreen(
                 }
             }
         }
+    }
+
+    if (showLogoutDialog) {
+        AlertDialog(
+            onDismissRequest = { showLogoutDialog = false },
+            containerColor = ObsidianSurface,
+            titleContentColor = TextPrimary,
+            textContentColor = TextSecondary,
+            title = {
+                Text(
+                    text = "Log out of SR Social?",
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            },
+            text = {
+                Text(
+                    text = "You'll need to sign in again with @${profile.handle} to access your feed.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showLogoutDialog = false
+                        onLogout()
+                    },
+                    modifier = Modifier.testTag("confirm_logout_button"),
+                ) {
+                    Text(
+                        text = "Log out",
+                        color = SrRose,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLogoutDialog = false }) {
+                    Text(
+                        text = "Cancel",
+                        color = TextSecondary,
+                    )
+                }
+            },
+        )
     }
 }
 

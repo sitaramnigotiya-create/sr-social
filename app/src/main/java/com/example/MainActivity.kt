@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
@@ -23,12 +25,16 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.data.repository.AuthState
 import com.example.ui.components.SrBottomNavigationBar
+import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.CommentsModalSheet
 import com.example.ui.screens.CreatePostScreen
 import com.example.ui.screens.EditProfileSheet
@@ -42,6 +48,7 @@ import com.example.ui.screens.SharePostSheet
 import com.example.ui.screens.StoryViewerDialog
 import com.example.ui.theme.ObsidianBlack
 import com.example.ui.theme.ObsidianSurfaceElevated
+import com.example.ui.theme.SrRose
 import com.example.ui.theme.SrSocialTheme
 import com.example.ui.theme.TextPrimary
 import com.example.ui.viewmodel.SrSocialViewModel
@@ -66,6 +73,52 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun SrSocialApp(
     viewModel: SrSocialViewModel = viewModel(),
+) {
+    val authState by viewModel.authState.collectAsStateWithLifecycle()
+    val authLoading by viewModel.authLoading.collectAsStateWithLifecycle()
+    val authError by viewModel.authError.collectAsStateWithLifecycle()
+
+    when (val state = authState) {
+        AuthState.Checking -> {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(ObsidianBlack),
+            ) {
+                CircularProgressIndicator(
+                    color = SrRose,
+                    strokeWidth = 3.dp,
+                    modifier = Modifier.size(34.dp),
+                )
+            }
+        }
+
+        AuthState.SignedOut -> {
+            AuthScreen(
+                isLoading = authLoading,
+                errorMessage = authError,
+                onLogin = viewModel::login,
+                onSignUp = viewModel::signUp,
+                onClearError = viewModel::clearAuthError,
+            )
+        }
+
+        is AuthState.SignedIn -> {
+            key(state.user.uid) {
+                AuthenticatedSrSocialApp(
+                    viewModel = viewModel,
+                    userEmail = state.user.email,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AuthenticatedSrSocialApp(
+    viewModel: SrSocialViewModel,
+    userEmail: String,
 ) {
     val currentTab by viewModel.currentTab.collectAsStateWithLifecycle()
     val posts by viewModel.posts.collectAsStateWithLifecycle()
@@ -178,11 +231,13 @@ fun SrSocialApp(
 
                     SrTab.PROFILE -> ProfileScreen(
                         profile = profile,
+                        userEmail = userEmail,
                         allPosts = posts,
                         onEditProfile = viewModel::openEditProfile,
                         onShareProfile = { viewModel.emitMessage("Profile link copied: srsocial.app/@${profile.handle}") },
                         onCreatePost = { viewModel.selectTab(SrTab.CREATE) },
                         onPostClick = viewModel::openPostPreview,
+                        onLogout = viewModel::logout,
                     )
                 }
             }
