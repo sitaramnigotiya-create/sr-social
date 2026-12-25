@@ -1,0 +1,30 @@
+<resources>
+    <string name="app_name">SR Social</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_search">Search</string>
+    <string name="nav_create">Create</string>
+    <string name="nav_reels">Reels</string>
+    <string name="nav_profile">Profile</string>
+    <string name="action_like">Like post</string>
+    <string name="action_unlike">Unlike post</string>
+    <string name="action_comment">Open comments</string>
+    <string name="action_share">Share post</string>
+    <string name="action_save">Save post</string>
+    <string name="action_unsave">Remove saved post</string>
+    <string name="action_more">More options</string>
+    <string name="action_notifications">Notifications</string>
+    <string name="action_messages">Direct messages</string>
+    <string name="comments_title">Comments</string>
+    <string name="comments_empty">Be the first to share your thoughts.</string>
+    <string name="comments_placeholder">Add a comment…</string>
+    <string name="comments_post">Post</string>
+    <string name="create_title">New Post</string>
+    <string name="create_share">Share</string>
+    <string name="create_pick_photo">Choose from Gallery</string>
+    <string name="create_caption_hint">Write a caption…</string>
+    <string name="create_location_hint">Add location</string>
+    <string name="profile_edit">Edit profile</string>
+    <string name="profile_share">Share profile</string>
+    <string name="search_hint">Search creators, tags, places…</string>
+    <string name="reels_title">Reels</string>
+</resources>

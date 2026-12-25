@@ -1,0 +1,6 @@
+{
+  "name": "SR Social",
+  "description": "A modern dark-themed visual social app featuring photo feeds, full-screen reels, explore search, post creation, and user profiles.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
