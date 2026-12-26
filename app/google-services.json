@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "879512269319",
+    "project_id": "sr-social-app",
+    "storage_bucket": "sr-social-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:879512269319:android:cf80154c81c5caa33b30a2",
+        "android_client_info": {
+          "package_name": "com.sr.srsocial"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAZlGBEobTZ-zDfYihiFMjBnVeZ2ThRpAM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
